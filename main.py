@@ -881,12 +881,15 @@ def get_all_career_recommendations(_=Depends(require_admin)):
 @app.get("/assessment/allowance")
 def assessment_allowance(user=Depends(get_current_user)):
     """Asked when the assessment page opens for a signed-in person, so a paid account whose one full report is used is told
-    at the start (and pointed to that report) instead of after answering every question."""
+    at the start (and pointed to that report) instead of after answering every question.
+    has_access: the account can already go past the pay step (paid, company seat, admin), so the form hides the note on
+    question 1 that says a payment comes later."""
+    has_access = _has_paid_access(user)
     if _assessment_slots_left(user) != 0:
-        return {"blocked": False, "latest_response_id": None}
+        return {"blocked": False, "latest_response_id": None, "has_access": has_access}
     latest = supabase.table('assessment_responses').select('id').eq('user_id', user.id) \
         .order('created_at', desc=True).limit(1).execute().data
-    return {"blocked": True, "latest_response_id": latest[0]['id'] if latest else None}
+    return {"blocked": True, "latest_response_id": latest[0]['id'] if latest else None, "has_access": has_access}
 
 # ── Pay-to-continue inside the assessment ─────────────────────────────────────
 # After the Interests & Personality chapter new people create an account and pay before the rest. app_settings.paywall_percent

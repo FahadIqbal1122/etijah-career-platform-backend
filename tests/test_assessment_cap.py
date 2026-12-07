@@ -85,13 +85,20 @@ class AllowanceEndpointTests(unittest.TestCase):
         q.execute.return_value = types.SimpleNamespace(data=[{"id": "r1"}])
         fake = mock.MagicMock()
         fake.table.return_value = q
-        with mock.patch.object(main, "supabase", fake), mock.patch.object(main, "_assessment_slots_left", return_value=0):
-            self.assertEqual(main.assessment_allowance(user=user()), {"blocked": True, "latest_response_id": "r1"})
+        with mock.patch.object(main, "supabase", fake), mock.patch.object(main, "_assessment_slots_left", return_value=0), \
+                mock.patch.object(main, "_has_paid_access", return_value=True):
+            self.assertEqual(main.assessment_allowance(user=user()), {"blocked": True, "latest_response_id": "r1", "has_access": True})
 
     def test_free_or_roomy_accounts_are_not_blocked(self):
         for left in (None, 1):
-            with mock.patch.object(main, "_assessment_slots_left", return_value=left):
-                self.assertEqual(main.assessment_allowance(user=user()), {"blocked": False, "latest_response_id": None})
+            with mock.patch.object(main, "_assessment_slots_left", return_value=left), \
+                    mock.patch.object(main, "_has_paid_access", return_value=False):
+                self.assertEqual(main.assessment_allowance(user=user()), {"blocked": False, "latest_response_id": None, "has_access": False})
+
+    def test_has_access_tells_the_form_to_hide_the_pay_note(self):
+        # A paid / company-seat account with a report slot left: not blocked, but the form must not say a payment comes later.
+        with mock.patch.object(main, "_assessment_slots_left", return_value=1), mock.patch.object(main, "_has_paid_access", return_value=True):
+            self.assertEqual(main.assessment_allowance(user=user()), {"blocked": False, "latest_response_id": None, "has_access": True})
 
 
 if __name__ == "__main__":
